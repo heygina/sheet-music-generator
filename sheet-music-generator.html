@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet Music Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Karla:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2b3a42;--panel:#f4f1ec;--ink:#1d2a30;--line:#cfc8bc;--acc:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 Karla,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+#wrap{display:flex;min-height:100vh}
+#side{width:300px;flex:none;background:var(--panel);padding:16px;overflow-y:auto;height:100vh;position:sticky;top:0}
+#side h1{font:400 24px/1.2 "DM Serif Display",Georgia,serif;margin:0 0 12px}
+#side h2{font:400 17px/1.2 "DM Serif Display",Georgia,serif;margin:16px 0 6px;border-bottom:1px solid var(--line);padding-bottom:3px}
+label{display:block;margin:6px 0 2px;font-size:12px}
+input[type=text],select{width:100%;padding:6px;border:1px solid var(--line);border-radius:4px;background:#fff;font:inherit}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;padding:7px 10px;border:1px solid #b9b1a3;background:#fff;border-radius:4px;cursor:pointer;color:var(--ink)}
+button:hover{background:#ece7de}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dur button{flex:1 1 28%}
+.chk{display:flex;align-items:center;gap:6px;margin:6px 0}
+#info{font-size:12px;margin:6px 0;min-height:18px;color:#4a5a62}
+#print{width:100%;margin-top:14px;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700;padding:10px}
+#print:hover{background:#1d4fc4}
+.tip{font-size:12px;color:#4a5a62;margin-top:8px}
+#stage{flex:1;padding:24px;display:flex;flex-direction:column;align-items:center;overflow:auto}
+#page{width:816px;max-width:100%;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;user-select:none}
+.ev{color:#111}.ev.sel{color:var(--acc)}
+#warn{color:#ffd2a8;margin-top:8px;min-height:18px}
+@media (max-width:900px){#wrap{flex-direction:column}#side{width:100%;height:auto;position:static}}
+@media print{
+ @page{size:8.5in 11in;margin:0}
+ body,#wrap{background:#fff;display:block}
+ #side,#warn{display:none}
+ #stage{padding:0;display:block;overflow:visible}
+ #page{width:8.5in;height:11in;box-shadow:none}
+ svg{width:8.5in;height:11in}
+ .ev.sel{color:#111}
+}
+</style></head>
+<body><div id="wrap">
+<aside id="side">
+ <h1>Sheet Music</h1>
+ <label for="title">Title</label><input type="text" id="title" value="Study in C">
+ <label for="comp">Composer</label><input type="text" id="comp" value="">
+
+ <h2>Add notes and rests</h2>
+ <div class="row" id="kind"><button data-r="0" class="on">Note</button><button data-r="1">Rest</button></div>
+ <div class="row dur" style="margin-top:6px" id="durs">
+  <button data-d="0.25">16th</button><button data-d="0.5">8th</button><button data-d="1" class="on">Quarter</button>
+  <button data-d="2">Half</button><button data-d="4">Whole</button>
+ </div>
+ <p class="tip">Click the staff to place a note or rest. Click an existing note to select it, then drag it or use ↑ ↓ to change pitch. Choosing a length or Note/Rest while a note is selected changes that note.</p>
+ <div class="row"><button id="addEnd">Add at end</button><button id="del">Delete</button><button id="clear">Clear all</button></div>
+
+ <h2>Selected note</h2>
+ <div id="info">Nothing selected</div>
+ <div class="row" id="acc"><button data-a="">Key</button><button data-a="#">♯</button><button data-a="b">♭</button><button data-a="n">♮</button></div>
+ <label for="txt">Text below the stave (lyric or marking)</label><input type="text" id="txt" disabled>
+
+ <h2>Staff</h2>
+ <label for="clef">Clef</label>
+ <select id="clef"><option value="alto" selected>Alto</option><option value="treble">Treble</option><option value="tenor">Tenor</option><option value="bass">Bass</option></select>
+ <div class="row"><div style="flex:1"><label for="mode">Mode</label><select id="mode"><option>major</option><option>minor</option></select></div>
+ <div style="flex:2"><label for="key">Key</label><select id="key"></select></div></div>
+ <label for="ts">Time signature</label>
+ <select id="ts"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option value="none">None (free time)</option></select>
+ <div class="chk"><input type="checkbox" id="showTS" checked><label for="showTS" style="margin:0">Show time signature</label></div>
+ <div class="chk"><input type="checkbox" id="bars" checked><label for="bars" style="margin:0">Show bar lines for each measure</label></div>
+
+ <button id="print">Print / Save as PDF</button>
+ <p class="tip">In the print dialog choose “Save as PDF”, paper size Letter, margins None, and turn off headers and footers.</p>
+</aside>
+<main id="stage"><div id="page"><svg id="svg" viewBox="0 0 816 1056" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="warn"></div></main>
+</div>
+<script>
+const $=id=>document.getElementById(id),svg=$('svg');
+const W=816,H=1056,L=56,R=56,SYSH=125,TOP0=165,MAXSYS=7;
+const BOT={alto:24,treble:30,bass:18,tenor:22},LET='CDEFGAB';
+const DW={4:96,2:66,1:46,.5:34,.25:28};
+const MAJ=['Cb','Gb','Db','Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#'];
+const MIN=['Ab','Eb','Bb','F','C','G','D','A','E','B','F#','C#','G#','D#','A#'];
+const S={clef:'alto',key:0,mode:'major',ts:'4/4',showTS:true,bars:true,sel:-1,dur:1,rest:false,
+ ev:[[28,1,'do'],[29,1,'re'],[30,1,'mi'],[31,1,'fa'],[32,2,'sol'],[30,2,'mi']].map(([p,d,t])=>({p,d,t,r:false,a:''}))};
+let NL=[],SYS=[],drag=null;
+
+function fillKeys(){
+ const names=S.mode==='major'?MAJ:MIN;let h='';
+ for(let n=-7;n<=7;n++)h+=`<option value="${n}"${n===S.key?' selected':''}>${names[n+7]} ${S.mode} (${n?Math.abs(n)+(n>0?' sharp':' flat')+(Math.abs(n)>1?'s':''):'no sharps or flats'})</option>`;
+ $('key').innerHTML=h;
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const ln=(x1,y1,x2,y2,w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="${w}"/>`;
+
+function drawNote(e,cx,bot,b){
+ const y=bot-(e.p-b)*5,up=e.p<b+4;let s='';
+ if(e.p<=b-2)for(let q=b-2;q>=e.p;q-=2)s+=ln(cx-10,bot-(q-b)*5,cx+10,bot-(q-b)*5);
+ if(e.p>=b+10)for(let q=b+10;q<=e.p;q+=2)s+=ln(cx-10,bot-(q-b)*5,cx+10,bot-(q-b)*5);
+ if(e.a)s+=`<text x="${cx-18}" y="${y+7}" font-size="22" text-anchor="middle" fill="currentColor">${{'#':'♯',b:'♭',n:'♮'}[e.a]}</text>`;
+ const hol=e.d>=2;
+ s+=`<ellipse cx="${cx}" cy="${y}" rx="${e.d===4?7:6.4}" ry="4.7" transform="rotate(-20 ${cx} ${y})" fill="${hol?'#fff':'currentColor'}" stroke="currentColor" stroke-width="${hol?1.8:1}"/>`;
+ if(e.d<4){
+  const sx=up?cx+6:cx-6,ty=up?y-34:y+34;s+=ln(sx,y,sx,ty,1.4);
+  const f=e.d===.5?1:e.d===.25?2:0;
+  for(let k=0;k<f;k++){const t=up?ty+k*6:ty-k*6;
+   s+=`<path d="M${sx} ${t} c0 ${up?8:-8} 10 ${up?12:-12} 7 ${up?22:-22}" fill="none" stroke="currentColor" stroke-width="2"/>`;}
+ }
+ return s;
+}
+function drawRest(d,cx,top){
+ const c='currentColor';
+ if(d===4)return `<rect x="${cx-7}" y="${top+10}" width="14" height="5" fill="${c}"/>`;
+ if(d===2)return `<rect x="${cx-7}" y="${top+15}" width="14" height="5" fill="${c}"/>`;
+ if(d===1)return `<path d="M${cx-2} ${top+10} L${cx+3} ${top+17} L${cx-2} ${top+23} L${cx+3} ${top+30} Q${cx-5} ${top+27} ${cx-1} ${top+34}" fill="none" stroke="${c}" stroke-width="2.4"/>`;
+ if(d===.5)return `<path d="M${cx+4} ${top+12} L${cx-2} ${top+30}" stroke="${c}" stroke-width="1.8"/><circle cx="${cx-3}" cy="${top+16}" r="2.6" fill="${c}"/>`;
+ return `<path d="M${cx+5} ${top+10} L${cx-3} ${top+36}" stroke="${c}" stroke-width="1.8"/><circle cx="${cx-2}" cy="${top+15}" r="2.6" fill="${c}"/><circle cx="${cx-4}" cy="${top+25}" r="2.6" fill="${c}"/>`;
+}
+function drawClef(x,top){
+ const b=S.clef;
+ if(b==='treble')return `<text x="${x}" y="${top+30}" font-size="64" fill="currentColor" font-family="'Noto Music','Segoe UI Symbol','Apple Symbols',serif">\u{1D11E}</text>`;
+ if(b==='bass')return `<text x="${x}" y="${top+20}" font-size="46" fill="currentColor" font-family="'Noto Music','Segoe UI Symbol','Apple Symbols',serif">\u{1D122}</text>`;
+ const m=top+(b==='alto'?20:10),bx=x+13;
+ return `<rect x="${x}" y="${top}" width="4" height="40" fill="currentColor"/>${ln(x+8,top,x+8,top+40,1.2)}`+
+ `<path d="M${bx} ${m-2} C${bx+10} ${m-3} ${bx+14} ${m-11} ${bx+7} ${m-16} M${bx} ${m+2} C${bx+10} ${m+3} ${bx+14} ${m+11} ${bx+7} ${m+16}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+}
+function render(){
+ const b=BOT[S.clef],nk=S.key,tsOn=S.ts!=='none';
+ let bm=4;if(tsOn){const[n,d]=S.ts.split('/');bm=n*4/d}
+ const evw=e=>Math.max(DW[e.d],(e.t||'').length*6.5+8)+(e.a?11:0);
+ const ms=[];let cur=[],c=0;
+ S.ev.forEach((e,i)=>{cur.push(i);c+=e.d;if(c>=bm-1e-9){ms.push(cur);cur=[];c=0}});
+ if(cur.length)ms.push(cur);
+ const hw=n=>40+Math.abs(nk)*10+(nk?8:0)+(n===0&&S.showTS&&tsOn?30:0);
+ let sys=[],sc=[],sw=0;
+ ms.forEach(m=>{const w=m.reduce((a,i)=>a+evw(S.ev[i]),0)+24;
+  if(sc.length&&hw(sys.length)+sw+w>W-L-R){sys.push(sc);sc=[];sw=0}
+  sc.push(m);sw+=w});
+ if(sc.length)sys.push(sc);
+ if(!sys.length)sys=[[]];
+ let o=`<style>text{font-family:Karla,system-ui,sans-serif}.ttl{font-family:'DM Serif Display',Georgia,serif}.ts{font-family:Georgia,'Times New Roman',serif}</style><rect width="${W}" height="${H}" fill="#fff"/>`;
+ o+=`<text x="${W/2}" y="72" text-anchor="middle" font-size="30" class="ttl" fill="#111">${esc($('title').value)}</text>`;
+ if($('comp').value)o+=`<text x="${W-R}" y="100" text-anchor="end" font-size="14" font-style="italic" fill="#111">${esc($('comp').value)}</text>`;
+ NL=[];SYS=[];
+ const sharps=[3,0,4,1,5,2,6],flats=[6,2,5,1,4,0,3];
+ sys.forEach((sm,si)=>{
+  const top=TOP0+si*SYSH,bot=top+40,x0=L+hw(si),last=si===sys.length-1;
+  let g=`<g style="color:#111">`;
+  for(let k=0;k<5;k++)g+=ln(L,top+k*10,W-R,top+k*10);
+  g+=ln(L,top,L,bot,1.5)+drawClef(L+4,top);
+  for(let k=0;k<Math.abs(nk);k++){
+   const lt=(nk>0?sharps:flats)[k],lo=nk>0?b+3:b+1,st=lo+(((lt-lo)%7)+7)%7;
+   g+=`<text x="${L+44+k*10}" y="${bot-(st-b)*5+7}" font-size="22" text-anchor="middle" fill="currentColor">${nk>0?'♯':'♭'}</text>`;
+  }
+  if(si===0&&S.showTS&&tsOn){const[n,d]=S.ts.split('/'),tx=x0-18;
+   g+=`<text x="${tx}" y="${top+19}" class="ts" font-size="25" font-weight="700" text-anchor="middle" fill="currentColor">${n}</text><text x="${tx}" y="${top+39}" class="ts" font-size="25" font-weight="700" text-anchor="middle" fill="currentColor">${d}</text>`;}
+  g+='</g>';o+=g;
+  const sum=sm.reduce((a,m)=>a+m.reduce((q,i)=>q+evw(S.ev[i]),0),0);
+  const avail=W-R-x0-24*sm.length;
+  const f=last?1:Math.min(avail/Math.max(sum,1),2.5);
+  const idx=[];let x=x0;
+  sm.forEach((m,mi)=>{
+   x+=12;
+   m.forEach(i=>{
+    const e=S.ev[i],w=evw(e)*f,cx=x+w/2;idx.push(i);
+    const ny=e.r?top+20:bot-(e.p-b)*5;
+    NL.push({i,x:cx,y:ny,sys:si});
+    o+=`<g class="ev${i===S.sel?' sel':''}">${e.r?drawRest(e.d,cx,top):drawNote(e,cx,bot,b)}`+
+     (e.t?`<text x="${cx}" y="${bot+36}" font-size="13" text-anchor="middle" fill="currentColor">${esc(e.t)}</text>`:'')+`</g>`;
+    x+=w;
+   });
+   x+=12;
+   if(S.bars&&tsOn){
+    const fin=last&&mi===sm.length-1;
+    o+=`<g style="color:#111">`+ln(x,top,x,bot,1.4)+(fin?ln(x+4,top,x+4,bot,3):'')+`</g>`;
+    if(fin)x+=4;
+   }
+  });
+  SYS.push({top,idx});
+ });
+ svg.innerHTML=o;
+ $('warn').textContent=sys.length>MAXSYS?'The page is full: later systems will not fit on the sheet. Remove some notes.':'';
+ if(sys.length>MAXSYS)SYS.length=MAXSYS;
+}
+function pitchName(e){return e.r?'Rest':LET[e.p%7]+Math.floor(e.p/7)+({'#':'♯',b:'♭',n:'♮'}[e.a]||'')}
+const durName={.25:'16th',.5:'8th',1:'quarter',2:'half',4:'whole'};
+function sync(){
+ document.querySelectorAll('#durs button').forEach(x=>x.classList.toggle('on',+x.dataset.d===S.dur));
+ document.querySelectorAll('#kind button').forEach(x=>x.classList.toggle('on',(x.dataset.r==='1')===S.rest));
+ const e=S.ev[S.sel];
+ $('info').textContent=e?`${pitchName(e)} · ${durName[e.d]} ${e.r?'rest':'note'} · item ${S.sel+1} of ${S.ev.length}`:'Nothing selected';
+ document.querySelectorAll('#acc button').forEach(x=>x.classList.toggle('on',!!e&&x.dataset.a===(e.a||'')));
+ $('txt').disabled=!e;$('txt').value=e?e.t:'';
+}
+function select(i){S.sel=i;const e=S.ev[i];if(e){S.dur=e.d;S.rest=e.r}sync();render()}
+function stepAt(y,top){return Math.max(BOT[S.clef]-8,Math.min(BOT[S.clef]+16,BOT[S.clef]+Math.round((top+40-y)/5)))}
+function add(p,pos){
+ const e={p,d:S.dur,r:S.rest,t:'',a:''};
+ if(pos===undefined)pos=S.ev.length;
+ S.ev.splice(pos,0,e);select(pos);
+}
+const pt=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+svg.addEventListener('pointerdown',ev=>{
+ const[x,y]=pt(ev);
+ const hit=NL.find(n=>Math.abs(n.x-x)<11&&Math.abs(n.y-y)<10);
+ if(hit){select(hit.i);drag=hit.i;svg.setPointerCapture(ev.pointerId);return}
+ const si=SYS.findIndex(s=>y>s.top-40&&y<s.top+85);if(si<0)return;
+ const s=SYS[si],nx=NL.find(n=>n.sys===si&&n.x>x);
+ const pos=nx?nx.i:(s.idx.length?s.idx[s.idx.length-1]+1:S.ev.length);
+ add(stepAt(y,s.top),pos);
+});
+svg.addEventListener('pointermove',ev=>{
+ if(drag===null||S.ev[drag].r)return;
+ const n=NL.find(q=>q.i===drag);if(!n)return;
+ const p=stepAt(pt(ev)[1],SYS[n.sys].top);
+ if(p!==S.ev[drag].p){S.ev[drag].p=p;sync();render()}
+});
+svg.addEventListener('pointerup',()=>drag=null);
+document.querySelectorAll('#durs button').forEach(b=>b.onclick=()=>{S.dur=+b.dataset.d;if(S.ev[S.sel])S.ev[S.sel].d=S.dur;sync();render()});
+document.querySelectorAll('#kind button').forEach(b=>b.onclick=()=>{S.rest=b.dataset.r==='1';if(S.ev[S.sel])S.ev[S.sel].r=S.rest;sync();render()});
+document.querySelectorAll('#acc button').forEach(b=>b.onclick=()=>{if(S.ev[S.sel]){S.ev[S.sel].a=b.dataset.a;sync();render()}});
+$('txt').oninput=e=>{if(S.ev[S.sel]){S.ev[S.sel].t=e.target.value;render()}};
+$('addEnd').onclick=()=>add(BOT[S.clef]+4);
+$('del').onclick=del;
+function del(){if(S.sel<0)return;S.ev.splice(S.sel,1);S.sel=Math.min(S.sel,S.ev.length-1);select(S.sel)}
+$('clear').onclick=()=>{if(confirm('Remove all notes?')){S.ev=[];select(-1)}};
+$('title').oninput=$('comp').oninput=render;
+$('clef').onchange=e=>{S.clef=e.target.value;render()};
+$('mode').onchange=e=>{S.mode=e.target.value;fillKeys();render()};
+$('key').onchange=e=>{S.key=+e.target.value;render()};
+$('ts').onchange=e=>{S.ts=e.target.value;render()};
+$('showTS').onchange=e=>{S.showTS=e.target.checked;render()};
+$('bars').onchange=e=>{S.bars=e.target.checked;render()};
+$('print').onclick=()=>{const k=S.sel;S.sel=-1;render();window.print();S.sel=k;render()};
+document.addEventListener('keydown',e=>{
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+ const s=S.ev[S.sel];
+ if(e.key==='ArrowUp'&&s&&!s.r){s.p=Math.min(BOT[S.clef]+16,s.p+1);sync();render();e.preventDefault()}
+ else if(e.key==='ArrowDown'&&s&&!s.r){s.p=Math.max(BOT[S.clef]-8,s.p-1);sync();render();e.preventDefault()}
+ else if(e.key==='ArrowRight'&&S.sel<S.ev.length-1)select(S.sel+1);
+ else if(e.key==='ArrowLeft'&&S.sel>0)select(S.sel-1);
+ else if(e.key==='Delete'||e.key==='Backspace')del();
+});
+fillKeys();sync();render();
+</script></body></html>
